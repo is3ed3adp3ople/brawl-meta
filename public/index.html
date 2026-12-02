@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d1536">
+<title>Мета Brawl Stars</title>
+<style>
+  :root {
+    --bg: #1d1536; --card: #2b2050; --ink: #f6f1ff; --muted: #a99bd0;
+    --accent: #ffcf3f; --good: #5be0a5; --line: #3d3170;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 "Trebuchet MS", system-ui, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    max-width: 640px; margin-inline: auto;
+  }
+  h1 { font-size: 24px; margin: 4px 0 2px; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .demo { background: var(--accent); color: #2a1b00; padding: 8px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 16px; }
+  .ev { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .mode { font-weight: 700; font-size: 18px; }
+  .left { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .map { color: var(--accent); margin: 2px 0 10px; }
+  .row { display: grid; grid-template-columns: 1fr 52px; gap: 4px 10px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+  .name { font-size: 15px; }
+  .name small { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .wr { text-align: right; font-weight: 700; color: var(--good); }
+  .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--good); }
+  .msg { color: var(--muted); padding: 24px 0; text-align: center; }
+  button { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font: inherit; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <h1>Мета Brawl Stars</h1>
+  <div class="sub" id="upd">Загрузка…</div>
+  <div class="sub" id="src" hidden>Статистика: brawltime.ninja, герои с частотой выбора от 1%</div>
+  <div id="demo" class="demo" hidden>Винрейты демонстрационные.</div>
+  <div id="list"><div class="msg">Загружаю ротацию…</div></div>
+  <button id="refresh">Обновить</button>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function timeLeft(end) {
+  if (!end) return "";
+  const ms = new Date(end) - Date.now();
+  if (ms <= 0) return "заканчивается";
+  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+  return "ещё " + (h ? h + " ч " : "") + m + " мин";
+}
+
+function render(data) {
+  $("demo").hidden = !data.events.some((e) => e.source === "demo");
+  $("src").hidden = !data.events.some((e) => e.source === "brawltime.ninja");
+  $("upd").textContent = "Обновлено в " + new Date(data.updated).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  if (!data.events.length) { $("list").innerHTML = '<div class="msg">Сейчас нет активных событий.</div>'; return; }
+  $("list").innerHTML = data.events.map((e) => {
+    const rows = e.top.length
+      ? e.top.map((b) => `<div class="row"><span class="name">${esc(b.name)} <small>выбирают ${b.pickRate.toFixed(1)}%</small></span><span class="wr">${b.winRate.toFixed(1)}%</span><div class="bar"><i style="width:${Math.min(100, Math.max(0, (b.winRate - 40) * 5))}%"></i></div></div>`).join("")
+      : '<div class="msg">Для этой карты пока нет статистики.</div>';
+    return `<section class="ev"><div class="head"><span class="mode">${esc(e.mode)}</span><span class="left">${timeLeft(e.endTime)}</span></div><div class="map">${esc(e.map)}</div>${rows}</section>`;
+  }).join("");
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/rotation");
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+  } catch (e) {
+    $("upd").textContent = "";
+    $("list").innerHTML = '<div class="msg">Не удалось загрузить данные. Проверь интернет и нажми «Обновить».</div>';
+  }
+}
+$("refresh").onclick = load;
+load();
+setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
